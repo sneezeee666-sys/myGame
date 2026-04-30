@@ -86,7 +86,7 @@ public class WorldBuilder {
         }
 
         // 2. 随机生成房间（数量也随大关增加）
-        int roomCount = 5 + stage;  // 大关越高，房间越多
+        int roomCount = 0 + stage*2;  // 大关越高，房间越多
         List<int[]> rooms = new ArrayList<>();
         for (int i = 0; i < 200; i++) {
             int rw = 4 + rand.nextInt(6);
@@ -136,9 +136,13 @@ public class WorldBuilder {
         Player player = new Player(px, py, playerName);
         world.setPlayer(player);
 
-        // 5. 放置敌人（数量、属性随难度提升）
-        String[] enemyTypes = {"骷髅兵(A级怪物)", "哥布林(B级怪物)", "蝙蝠(C级怪物)", "小恶魔(D级怪物)"};
-        char[] enemySymbols = {'A', 'B', 'C', 'D'};
+
+
+
+
+
+
+        // 5. 放置敌人（等级、数量、属性随难度提升）
         int baseEnemyCount = 3 + level;             // 小关越高敌人越多
         int enemyCount = baseEnemyCount + stage * 2; // 大关也加敌人
 
@@ -148,24 +152,63 @@ public class WorldBuilder {
             for (int j = 0; j < 2 && enemyCount > 0; j++) {
                 int ex = room[0] + 1 + rand.nextInt(room[2] - 2);
                 int ey = room[1] + 1 + rand.nextInt(room[3] - 2);
-                // 避开玩家
+                // 避开玩家出生点
                 if (ex == px && ey == py) continue;
 
-                int typeIndex = rand.nextInt(enemyTypes.length);
-                // 根据难度系数计算敌人属性
-                int baseHp = 8 + rand.nextInt(8);
-                int hp = (int)(baseHp * diffFactor);
-                int baseAtk = 2 + rand.nextInt(3);
-                int atk = (int)(baseAtk * diffFactor);
-                int expReward = (int)((5 + rand.nextInt(11)) * diffFactor);
+                // 随机等级
+                Grade grade = randomGrade(stage, level);
+                // 根据等级和难度系数计算属性
+                int hp = (int)((rand.nextInt(grade.hpMax - grade.hpMin + 1) + grade.hpMin) * diffFactor);
+                int atk = (int)((rand.nextInt(grade.atkMax - grade.atkMin + 1) + grade.atkMin) * diffFactor);
+                int exp = (int)((rand.nextInt(grade.expMax - grade.expMin + 1) + grade.expMin) * diffFactor);
 
-                Enemy enemy = new Enemy(ex, ey, enemyTypes[typeIndex],
-                        hp, atk, enemySymbols[typeIndex], expReward);
+                String name = randomMonsterName(grade);
+                Enemy enemy = new Enemy(ex, ey, name, hp, atk, grade.symbol, exp);
                 world.addEnemy(enemy);
                 enemyCount--;
             }
         }
 
+
+
+
         return world;
     }
+    // 权重计算
+    private static int[] getGradeWeights(int stage, int level) {
+        int[] weights = new int[Grade.values().length]; // E, D, C, B, A, S
+        weights[0] = 10; // E
+        weights[1] = 8;  // D
+        weights[2] = 6;  // C
+        weights[3] = 4 + stage;            // B
+        weights[4] = 2 + stage * 2 + level;// A
+        weights[5] = 1 + stage * 3 + level * 2; // S
+        // 确保权重不出现负数
+        for (int i = 0; i < weights.length; i++) {
+            if (weights[i] < 0) weights[i] = 0;
+        }
+        return weights;
+    }
+
+    private static Grade randomGrade(int stage, int level) {
+        int[] weights = getGradeWeights(stage, level);
+        int total = 0;
+        for (int w : weights) total += w;
+        int r = rand.nextInt(total);
+        for (int i = 0; i < weights.length; i++) {
+            r -= weights[i];
+            if (r < 0) return Grade.values()[i];
+        }
+        return Grade.E; // fallback
+    }
+
+    // 随机种族
+    private static final String[] RACE = {"骷髅兵", "哥布林", "蝙蝠", "小恶魔"};
+
+    private static String randomMonsterName(Grade grade) {
+        String race = RACE[rand.nextInt(RACE.length)];
+        return grade.name() + "级" + race;
+    }
+
+
 }
