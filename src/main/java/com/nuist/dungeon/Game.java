@@ -90,6 +90,7 @@ public class Game {
                     case '3': // 回满血
                         player.setHp(player.getMaxHp());
                         System.out.println("[开发] 生命已回满。");
+                        continue;
 
                     case '4': // 升5级
                         for (int i = 0; i < 5; i++) player.levelUp();
@@ -265,28 +266,37 @@ public class Game {
     private void bossBattle(Boss boss) {
         System.out.println("\n⚔️ Boss 战开始！⚔️");
         System.out.println("你面对的是：" + boss.getName() + "　(体型：" + boss.getSize() + ")");
-        System.out.println("Tips:攻击的方向很重要");
+        System.out.println("Tips: 攻击的方向很重要");
 
         while (player.isAlive() && boss.isAlive()) {
             printHealthBar("你的", player.getHp(), player.getMaxHp());
             printHealthBar(boss.getName(), boss.getHp(), boss.getMaxHp());
 
-            // 计算当前玩家相对 Boss 的方向
             String direction = getDirection(player.getX(), player.getY(), boss.getX(), boss.getY());
             System.out.println("你位于 Boss 的 " + direction + " 方向。");
 
             System.out.println("选择行动：1.攻击  2.防御  3.特殊攻击(需解锁)  Q.逃跑?");
             String choice = scanner.nextLine().trim().toLowerCase();
+
             if (choice.equals("q")) {
-                System.out.println("你逃跑了！");
-                break;
+                if (Math.random() < 0.5) {
+                    System.out.println("逃跑成功！Boss 消失了。");
+                    world.getEnemies().remove(boss);
+                    break;
+                } else {
+                    System.out.println("逃跑失败！Boss 趁机攻击了你。");
+                    int dmg = boss.getAttack();
+                    player.takeDamage(dmg);
+                    System.out.println("受到 " + dmg + " 点伤害！");
+                    if (!player.isAlive()) break;
+                    continue;  // 关键：跳过本回合其余行动
+                }
             }
 
             boolean defending = false;
             int playerDamage = 0;
 
             if (choice.equals("1") || choice.equals("3")) {
-                // 计算基础伤害
                 if (DevConfig.devMode) {
                     playerDamage = 999;
                     System.out.println("开发者攻击！");
@@ -296,7 +306,6 @@ public class Game {
                         System.out.println("使用秘技·会心一击！伤害翻倍！");
                         baseAtk *= 2;
                     }
-                    // 根据方向加成
                     double multiplier = getDirectionMultiplier(direction, boss.getSize());
                     playerDamage = (int)(baseAtk * multiplier);
                     if (multiplier > 1.0) {
@@ -311,8 +320,7 @@ public class Game {
                 System.out.println("你进入防御姿态，本回合受到的伤害减半。");
                 defending = true;
             } else {
-                System.out.println("无效指令，普通攻击。");
-                player.attack(boss);
+                System.out.println("无效指令，你犹豫了一下，什么也没做。");
             }
 
             if (!boss.isAlive()) {
@@ -321,7 +329,7 @@ public class Game {
                 break;
             }
 
-            // Boss 反击（开发者模式下不受伤）
+            // Boss 反击
             if (!DevConfig.devMode) {
                 double multi = boss.getAttackMultiplier();
                 int rawDmg = (int)(boss.getAttack() * multi);
@@ -332,6 +340,7 @@ public class Game {
                 System.out.println("[开发] Boss 攻击无效。");
             }
         }
+
         if (!player.isAlive()) {
             System.out.println(player.getName() + " 倒下了...");
         } else if (!boss.isAlive()) {

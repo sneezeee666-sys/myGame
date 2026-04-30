@@ -56,7 +56,7 @@ public class WorldBuilder {
             if (bossRandom <= 50) {
                 size = Boss.Size.SMALL;
                 bossName = "哥布林酋长";
-            } else if (stage <= 80) {
+            } else if (bossRandom <= 80) {
                 size = Boss.Size.MEDIUM;
                 bossName = "暗影骑士";
             } else {
@@ -177,11 +177,11 @@ public class WorldBuilder {
     // 权重计算
     private static int[] getGradeWeights(int stage, int level) {
         int[] weights = new int[Grade.values().length]; // E, D, C, B, A, S
-        weights[0] = 10; // E
-        weights[1] = 8;  // D
-        weights[2] = 6;  // C
-        weights[3] = 4 + stage;            // B
-        weights[4] = 2 + stage * 2 + level;// A
+        weights[0] = 80; // E
+        weights[1] = 40;  // D
+        weights[2] = 18;  // C
+        weights[3] = 10 + stage;            // B
+        weights[4] = 6 + stage * 2 + level;// A
         weights[5] = 1 + stage * 3 + level * 2; // S
         // 确保权重不出现负数
         for (int i = 0; i < weights.length; i++) {
