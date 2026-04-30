@@ -1,18 +1,26 @@
 package com.nuist.dungeon;
 
-
 public class Boss extends Enemy {
     public enum Size { SMALL, MEDIUM, LARGE }
+    public enum WeakPoint { FRONT, BACK, SIDE }  // 正面、背面、侧面
+
     private Size size;
-    private String bossSymbol = "👾";
-    public Boss(int x, int y, String name, int hp, int attack, int expReward,Size  size) {
-        super(x, y, name, hp, attack,'&',expReward);
+    private WeakPoint weakPoint;   // 本场Boss的弱点
+
+    public Boss(int x, int y, String name, int hp, int attack, int expReward, Size size) {
+        super(x, y, name, hp, attack, '&', expReward);
         this.size = size;
+        // 弱点由体型决定，不再随机
+        switch (size) {
+            case SMALL:  this.weakPoint = WeakPoint.FRONT; break;
+            case MEDIUM: this.weakPoint = WeakPoint.SIDE;  break;
+            case LARGE:  this.weakPoint = WeakPoint.BACK;  break;
+        }
     }
 
     public Size getSize() { return size; }
+    public WeakPoint getWeakPoint() { return weakPoint; }
 
-    /** Boss 可能使用特殊攻击，返回本次伤害倍数 */
     public double getAttackMultiplier() {
         double r = Math.random();
         if (r < 0.3) {
