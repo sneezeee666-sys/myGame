@@ -47,9 +47,34 @@ public class WorldBuilder {
             Player player = new Player(px, py, playerName);
             world.setPlayer(player);
             // 生成 Boss
-            Boss boss = new Boss(roomX + roomW/2, roomY + 2, "地城之主·" + getBossName(stage),
-                    30 + stage * 20, 5 + stage * 2, 50 + stage * 20);
+            // 在生成 Boss 前，决定体型和对应名字、属性
+            Boss.Size size;
+            String bossName;
+
+            //用随机数来生成boss
+            int bossRandom = rand.nextInt(100);
+            if (bossRandom <= 50) {
+                size = Boss.Size.SMALL;
+                bossName = "哥布林酋长";
+            } else if (stage <= 80) {
+                size = Boss.Size.MEDIUM;
+                bossName = "暗影骑士";
+            } else {
+                size = Boss.Size.LARGE;
+                bossName = "远古巨龙";
+            }
+            // 你原来的 getBossName 也可改用这个
+
+            Boss boss = new Boss(
+                    roomX + roomW / 2, roomY + 2,
+                    bossName,
+                    30 + stage * 20,                // HP
+                    5 + stage * 2,                  // 攻击力
+                    50 + stage * 20,                // 经验
+                    size
+            );
             world.addEnemy(boss);
+            System.out.println("你遭遇了本关 Boss：" + bossName);
             return world;
         }
 
@@ -112,8 +137,8 @@ public class WorldBuilder {
         world.setPlayer(player);
 
         // 5. 放置敌人（数量、属性随难度提升）
-        String[] enemyTypes = {"骷髅兵", "哥布林", "蝙蝠", "小恶魔"};
-        char[] enemySymbols = {'S', 'G', 'B', 'D'};
+        String[] enemyTypes = {"骷髅兵(A级怪物)", "哥布林(B级怪物)", "蝙蝠(C级怪物)", "小恶魔(D级怪物)"};
+        char[] enemySymbols = {'A', 'B', 'C', 'D'};
         int baseEnemyCount = 3 + level;             // 小关越高敌人越多
         int enemyCount = baseEnemyCount + stage * 2; // 大关也加敌人
 

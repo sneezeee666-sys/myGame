@@ -23,12 +23,15 @@ public class Game {
         System.out.println("===== 无尽地牢 =====");
         System.out.println("进入第 " + stage + "-" + level + " 层...");
         System.out.println("如需帮助，输入 H 查看操作说明");
+        boolean isChoose = false;
 
 
         while (player.isAlive()) {
-            if (level == 1) {
+
+            if (level == 1 && !isChoose) {
                 chooseCards();
                 // 标记已选，防止再次触发
+                isChoose = true;
             }
 
             boolean allDead = true;
@@ -41,6 +44,7 @@ public class Game {
 
             if (allDead) {
                 System.out.println("本层所有敌人已被消灭！");
+
                 if (level < MAX_LEVEL) {
                     level++;
                 } else {
@@ -48,6 +52,7 @@ public class Game {
                     level = 1;
                 }
                 System.out.println("你进入了第 " + stage + "-" + level + " 层...");
+                isChoose = false;
                 String name = player.getName();
                 int oldLevel = player.getLevel();
                 int oldExp = player.getExp();
@@ -85,12 +90,12 @@ public class Game {
                     case '3': // 回满血
                         player.setHp(player.getMaxHp());
                         System.out.println("[开发] 生命已回满。");
-                        continue;
+
                     case '4': // 升5级
                         for (int i = 0; i < 5; i++) player.levelUp();
 
                         System.out.println("[开发] 已提升5级。");
-                        continue;
+
                 }
             }
 
@@ -145,8 +150,12 @@ public class Game {
 
                 Enemy enemy = world.getEnemyAt(nx, ny);
                 if (enemy != null) {
-                    battle(enemy);
-                    break;
+                    if (enemy instanceof Boss) {
+                        bossBattle((Boss) enemy);
+                    } else {
+                        battle(enemy);
+                    }
+                    break;  // 战斗后停止移动
                 }
 
                 if (world.isWalkable(nx, ny)) {
@@ -255,36 +264,52 @@ public class Game {
 
     private void bossBattle(Boss boss) {
         System.out.println("\n⚔️ Boss 战开始！⚔️");
-        System.out.println("你面对的是：" + boss.getName());
+        System.out.println("你面对的是：" + boss.getName() + "　(体型：" + boss.getSize() + ")");
+        System.out.println("Tips:攻击的方向很重要");
+
         while (player.isAlive() && boss.isAlive()) {
-            // 显示血条
             printHealthBar("你的", player.getHp(), player.getMaxHp());
             printHealthBar(boss.getName(), boss.getHp(), boss.getMaxHp());
 
-            System.out.println("选择行动：1.攻击  2.防御  3.特殊攻击(需已解锁)  Q.逃跑?");
+            // 计算当前玩家相对 Boss 的方向
+            String direction = getDirection(player.getX(), player.getY(), boss.getX(), boss.getY());
+            System.out.println("你位于 Boss 的 " + direction + " 方向。");
+
+            System.out.println("选择行动：1.攻击  2.防御  3.特殊攻击(需解锁)  Q.逃跑?");
             String choice = scanner.nextLine().trim().toLowerCase();
             if (choice.equals("q")) {
-                System.out.println("你逃跑了！（Boss 不会追）");
+                System.out.println("你逃跑了！");
                 break;
             }
 
             boolean defending = false;
-            if (choice.equals("1")) {
+            int playerDamage = 0;
+
+            if (choice.equals("1") || choice.equals("3")) {
+                // 计算基础伤害
                 if (DevConfig.devMode) {
-                    // 开发者模式一击必杀
+                    playerDamage = 999;
                     System.out.println("开发者攻击！");
-                    boss.takeDamage(999);
                 } else {
-                    player.attack(boss);
+                    int baseAtk = player.getAttack();
+                    if (choice.equals("3") && player.hasSpecialAttack()) {
+                        System.out.println("使用秘技·会心一击！伤害翻倍！");
+                        baseAtk *= 2;
+                    }
+                    // 根据方向加成
+                    double multiplier = getDirectionMultiplier(direction, boss.getSize());
+                    playerDamage = (int)(baseAtk * multiplier);
+                    if (multiplier > 1.0) {
+                        System.out.println("方向加成！伤害 x" + multiplier);
+                    } else if (multiplier < 1.0) {
+                        System.out.println("方向不利，伤害降低...");
+                    }
                 }
+                System.out.println("你造成 " + playerDamage + " 点伤害！");
+                boss.takeDamage(playerDamage);
             } else if (choice.equals("2")) {
                 System.out.println("你进入防御姿态，本回合受到的伤害减半。");
                 defending = true;
-            } else if (choice.equals("3") && player.hasSpecialAttack()) {
-                System.out.println("使用秘技·会心一击！造成双倍伤害！");
-                int dmg = player.getAttack() * 2;
-                boss.takeDamage(dmg);
-                System.out.println("造成了 " + dmg + " 点伤害！");
             } else {
                 System.out.println("无效指令，普通攻击。");
                 player.attack(boss);
@@ -296,7 +321,7 @@ public class Game {
                 break;
             }
 
-            // Boss 反击
+            // Boss 反击（开发者模式下不受伤）
             if (!DevConfig.devMode) {
                 double multi = boss.getAttackMultiplier();
                 int rawDmg = (int)(boss.getAttack() * multi);
@@ -310,7 +335,56 @@ public class Game {
         if (!player.isAlive()) {
             System.out.println(player.getName() + " 倒下了...");
         } else if (!boss.isAlive()) {
-            System.out.println("Boss 被击败！");
+            System.out.println("你战胜了 " + boss.getName() + "！");
+        }
+    }
+
+    /**
+     * 返回 "前" "后" "左" "右" 等方向
+     */
+    private String getDirection(int px, int py, int bx, int by) {
+        int dx = px - bx;
+        int dy = py - by;
+        // 主要看绝对差值较大的轴，否则斜方向
+        if (Math.abs(dx) > Math.abs(dy)) {
+            return dx > 0 ? "右" : "左";
+        } else if (Math.abs(dy) > Math.abs(dx)) {
+            return dy > 0 ? "下" : "上";
+        } else {
+            // 斜角，根据符号判断
+            if (dx > 0 && dy > 0) return "右下";
+            if (dx > 0 && dy < 0) return "右上";
+            if (dx < 0 && dy > 0) return "左下";
+            return "左上";
+        }
+    }
+
+    /**
+     * 根据 Boss 体型和攻击方向返回伤害倍率
+     */
+    private double getDirectionMultiplier(String direction, Boss.Size size) {
+        switch (size) {
+            case LARGE:
+                // 大型 Boss：从后方攻击有加成
+                if (direction.contains("后") || direction.equals("上") || direction.equals("下")) {
+                    return 2.0;
+                }
+                return 1.0;
+            case MEDIUM:
+                // 中型 Boss：侧面（左/右）更脆弱
+                if (direction.equals("左") || direction.equals("右")) {
+                    return 2.0;
+                }
+                return 1.0;
+            case SMALL:
+                // 小型 Boss：正面攻击伤害高
+                if (direction.contains("前") || direction.equals("上") || direction.equals("下")) {
+                    // 上下也算正面（因为正面是面前，我们粗略把上下当正面）
+                    return 1.5;
+                }
+                return 1.0;
+            default:
+                return 1.0;
         }
     }
 

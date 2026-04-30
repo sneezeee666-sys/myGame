@@ -57,7 +57,7 @@ public class Main {
             name = name.substring(0,10);
         }else if(name.equals("dev")){
             DevConfig.devMode = true;
-            System.out.println("进入开发者模式");
+            System.out.println("===================你已经进入开发者模式======================");
 
         }
         Game game = new Game(name);

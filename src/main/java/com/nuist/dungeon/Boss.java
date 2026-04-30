@@ -2,9 +2,15 @@ package com.nuist.dungeon;
 
 
 public class Boss extends Enemy {
-    public Boss(int x, int y, String name, int hp, int attack, int expReward) {
-        super(x, y, name, hp, attack, 'B', expReward);
+    public enum Size { SMALL, MEDIUM, LARGE }
+    private Size size;
+    private String bossSymbol = "👾";
+    public Boss(int x, int y, String name, int hp, int attack, int expReward,Size  size) {
+        super(x, y, name, hp, attack,'&',expReward);
+        this.size = size;
     }
+
+    public Size getSize() { return size; }
 
     /** Boss 可能使用特殊攻击，返回本次伤害倍数 */
     public double getAttackMultiplier() {
